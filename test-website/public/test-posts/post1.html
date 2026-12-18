@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>test - post1</title>
+    <meta name="description" content="Short summary of the page.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><ul><li><a href="/about.html">about</a></li><li><a href="/resume.html">resume</a></li><li><a href="/test-posts.html">test-posts/</a></li><li><a href="/index.html">index</a></li></ul></nav></header>
+<main>
+    <html><head></head><body><h1>Designing Idempotent APIs That Survive Retries</h1>
+<p>Every network is unreliable, every client retries eventually, and every team learns
+this the hard way after the first duplicate charge. Idempotency is how you make
+retries safe. It is not a library you bolt on at the end; it is a property you design
+into the shape of your API.</p>
+<h2>What idempotency actually means</h2>
+<p>An operation is idempotent if performing it twice has the same effect as performing it
+once. <code>GET</code> and <code>DELETE</code> are naturally idempotent. <code>POST /orders</code> usually is not.
+That single endpoint is where most production incidents live.</p>
+<p>There are two broad strategies:</p>
+<ol>
+<li><strong>Natural idempotency.</strong> The client supplies the identity of the resource, for
+example <code>PUT /orders/abc123</code>. Repeating the request overwrites the same record.</li>
+<li><strong>Idempotency keys.</strong> The client generates a unique key per logical operation and
+sends it in a header. The server records the key and replays the original result.</li>
+</ol>
+<p>Natural idempotency is simpler and should be your default. Idempotency keys are for
+operations where the server owns ID generation, such as payments or job submission.</p>
+<h2>A practical idempotency key flow</h2>
+<p>The contract looks like this:</p>
+<pre><code>POST /v1/payments
+Idempotency-Key: 0d1f9c2a-6b8e-4e1a-9a63-7f2c1d4b8e11
+Content-Type: application/json
+
+{"amount": 4200, "currency": "USD", "customer": "cus_8812"}
+</code></pre>
+<p>On the server:</p>
+<ol>
+<li>Validate the key format. Reject missing keys on unsafe endpoints.</li>
+<li>Try to insert a row into an <code>idempotency_keys</code> table with a unique constraint on
+<code>(account_id, key)</code>. This insert is the lock.</li>
+<li>If the insert succeeds, process the request and store the response status and body.</li>
+<li>If the insert conflicts, read the existing row. If it is complete, return the stored
+response. If it is still in progress, return <code>409 Conflict</code> with a retry hint.</li>
+<li>Expire keys after a window that comfortably exceeds your clients' retry policy,
+usually 24 hours to 7 days.</li>
+</ol>
+<p>The important detail is that step 2 uses the database's uniqueness guarantee. A
+read-then-write check is a race waiting to happen.</p>
+<h2>Scope keys to the right thing</h2>
+<p>Keys should be scoped per account or per API credential. A global namespace lets one
+tenant's key collide with another's, and it turns a harmless client bug into a
+cross-tenant data leak. Store the request fingerprint too — a hash of the method, path,
+and body. If a client reuses a key with a different payload, return <code>422</code> rather than
+silently replaying the old response.</p>
+<h2>Handle the in-progress case honestly</h2>
+<p>Clients hate <code>409</code>, but it is better than a duplicate. Document the retry behavior and
+include a <code>Retry-After</code> header. If your operation is fast, you can also hold the
+connection briefly and poll the row, but keep that bounded.</p>
+<h2>What to store</h2>
+<ul>
+<li>The key and its scope</li>
+<li>A request fingerprint</li>
+<li>Response status, headers you commit to, and body</li>
+<li>Creation and completion timestamps</li>
+</ul>
+<p>Do not store the raw request body unless you have a retention policy for it. Payment
+data has a way of ending up in places it should not.</p>
+<h2>Failure modes to test</h2>
+<ul>
+<li>Two identical requests arriving within milliseconds</li>
+<li>A request that crashes after the insert but before completion</li>
+<li>A retry with the same key and a different body</li>
+<li>Key expiry during a long client retry loop</li>
+<li>A client that generates a fresh key on every retry — the most common bug of all</li>
+</ul>
+<p>That last one deserves an explicit note in your docs. Idempotency only works if the
+client reuses the key. Show a code sample, not just a table of headers.</p>
+<h2>Closing thoughts</h2>
+<p>Idempotency is a small amount of schema and a large amount of discipline. The design
+work is mostly deciding what the identity of an operation is, and then making that
+identity durable. Do it before your first duplicate charge, not after.</p>
+<p>Next time you add a <code>POST</code> endpoint, ask one question: if this arrives twice, what
+breaks? The answer will tell you which strategy you need.</p>
+</body></html>
+</main>
+<footer>
+    <p>&copy; 1337</p>
+    <p>
+        Content is licensed under
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="license noopener noreferrer">CC
+            BY-NC 4.0</a>.
+    </p>
+    <address>
+        <a href="jesus@psyonik.tech">Contact</a>
+    </address>
+</footer>
+</body>

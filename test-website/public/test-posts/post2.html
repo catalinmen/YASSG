@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>test - post2</title>
+    <meta name="description" content="Short summary of the page.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><ul><li><a href="/about.html">about</a></li><li><a href="/resume.html">resume</a></li><li><a href="/test-posts.html">test-posts/</a></li><li><a href="/index.html">index</a></li></ul></nav></header>
+<main>
+    <html><head></head><body><h1>A Practical Guide to Structured Logging in .NET</h1>
+<p>Most teams do not have a logging problem. They have a finding-things-in-logs problem.
+Structured logging fixes that by treating each log entry as data instead of a sentence.
+Here is the setup I reach for in .NET services, and the habits that make it useful.</p>
+<h2>Start with message templates, not interpolation</h2>
+<p>The single most common mistake is string interpolation:</p>
+<pre><code>logger.LogInformation($"Order {orderId} shipped to {country}");
+</code></pre>
+<p>This compiles the values into one string. Your log platform cannot group by <code>country</code>
+or filter by <code>orderId</code> without regex. Use templates instead:</p>
+<pre><code>logger.LogInformation("Order {OrderId} shipped to {Country}", orderId, country);
+</code></pre>
+<p>The placeholders become structured properties. The rendered message still looks the
+same, but now it is queryable.</p>
+<h2>Configure JSON output once</h2>
+<p>In <code>Program.cs</code>, clear the default providers and add a JSON console formatter:</p>
+<pre><code>builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole(options =&gt;
+{
+    options.IncludeScopes = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    options.UseUtcTimestamp = true;
+});
+</code></pre>
+<p>For production, most teams ship to a collector rather than stdout. The same structured
+properties flow through OpenTelemetry or Serilog sinks unchanged. The point is to make
+the format a deployment concern, not something each call site decides.</p>
+<h2>Use scopes for request context</h2>
+<p>Scopes attach properties to every log written inside a block:</p>
+<pre><code>using (logger.BeginScope(new Dictionary&lt;string, object&gt;
+{
+    ["TraceId"] = Activity.Current?.TraceId.ToString() ?? "none",
+    ["TenantId"] = tenantId,
+    ["UserId"] = userId
+}))
+{
+    logger.LogInformation("Processing invoice {InvoiceId}", invoiceId);
+}
+</code></pre>
+<p>Now every entry in that request carries tenant and user information. When a customer
+reports a problem, you can filter to their tenant and see the whole story instead of
+guessing from a request ID.</p>
+<p>In ASP.NET Core, consider middleware that opens a scope after authentication, once the
+user and tenant are known. Keep the scope small and avoid putting sensitive values in it.</p>
+<h2>Log events, not narration</h2>
+<p>A useful test: can someone count occurrences of this event without parsing prose?
+Prefer:</p>
+<pre><code>logger.LogWarning("Payment retry exhausted after {Attempts} attempts for {PaymentId}",
+    attempts, paymentId);
+</code></pre>
+<p>Over:</p>
+<pre><code>logger.LogWarning("We tried the payment a bunch of times and gave up");
+</code></pre>
+<p>The first gives you a metric for free. The second gives you a support ticket.</p>
+<h2>Choose levels deliberately</h2>
+<ul>
+<li><code>Trace</code> — extremely detailed, usually off in production.</li>
+<li><code>Debug</code> — developer diagnostics, off by default.</li>
+<li><code>Information</code> — business events worth keeping: order placed, job completed.</li>
+<li><code>Warning</code> — something recovered or degraded, but the request succeeded.</li>
+<li><code>Error</code> — the request failed and someone may need to act.</li>
+<li><code>Critical</code> — the service cannot do its job.</li>
+</ul>
+<p>Most production systems should log far fewer <code>Information</code> entries than they do. If
+every request emits ten lines, the one line that matters is buried.</p>
+<h2>Never log secrets or personal data</h2>
+<p>This is worth a lint rule. Passwords, tokens, full card numbers, and raw request bodies
+do not belong in logs. If you need to correlate, log a hash or a last-four fragment.
+Make redaction a shared helper so no one has to remember the rules at 2 a.m.</p>
+<h2>Add correlation at the edge</h2>
+<p>Accept an inbound <code>traceparent</code> or request ID, generate one if absent, and return it in
+the response headers. Put it in the log scope. When support gives you that ID, you
+should be one query away from the relevant entries.</p>
+<h2>A short checklist</h2>
+<ol>
+<li>Message templates everywhere.</li>
+<li>JSON output configured centrally.</li>
+<li>Request scope with trace, tenant, and user.</li>
+<li>Event-style messages with meaningful properties.</li>
+<li>A level policy the team agrees on.</li>
+<li>Redaction helpers and a review step for new log lines.</li>
+<li>Retention and indexing that match your query habits.</li>
+</ol>
+<p>Structured logging is not about volume. It is about making each line answer a question
+you will actually ask later. Set it up once, review it occasionally, and your future
+on-call self will be grateful.</p>
+</body></html>
+</main>
+<footer>
+    <p>&copy; 1337</p>
+    <p>
+        Content is licensed under
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="license noopener noreferrer">CC
+            BY-NC 4.0</a>.
+    </p>
+    <address>
+        <a href="jesus@psyonik.tech">Contact</a>
+    </address>
+</footer>
+</body>

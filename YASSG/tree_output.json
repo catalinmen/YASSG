@@ -1,0 +1,82 @@
+{
+  "Children": [
+    {
+      "NodeType": 0,
+      "Name": "about",
+      "FullPathArray": [
+        "",
+        "home",
+        "cici",
+        "pSYoniK",
+        "kibu",
+        "YASSG",
+        "test-website"
+      ],
+      "RelativePathArray": [
+        "about.md"
+      ]
+    },
+    {
+      "NodeType": 0,
+      "Name": "resume",
+      "FullPathArray": [
+        "",
+        "home",
+        "cici",
+        "pSYoniK",
+        "kibu",
+        "YASSG",
+        "test-website"
+      ],
+      "RelativePathArray": [
+        "resume.md"
+      ]
+    },
+    {
+      "NodeType": 1,
+      "Name": "test-posts",
+      "FullPathArray": [
+        "",
+        "home",
+        "cici",
+        "pSYoniK",
+        "kibu",
+        "YASSG",
+        "test-website"
+      ],
+      "RelativePathArray": [
+        "test-posts"
+      ]
+    },
+    {
+      "NodeType": 0,
+      "Name": "index",
+      "FullPathArray": [
+        "",
+        "home",
+        "cici",
+        "pSYoniK",
+        "kibu",
+        "YASSG",
+        "test-website"
+      ],
+      "RelativePathArray": [
+        "index.md"
+      ]
+    }
+  ],
+  "NodeType": 1,
+  "Name": "test-website",
+  "FullPathArray": [
+    "",
+    "home",
+    "cici",
+    "pSYoniK",
+    "kibu",
+    "YASSG",
+    "test-website"
+  ],
+  "RelativePathArray": [
+    "."
+  ]
+}

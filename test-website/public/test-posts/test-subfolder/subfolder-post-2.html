@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>test - subfolder-post-2</title>
+    <meta name="description" content="Short summary of the page.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><ul><li><a href="/about.html">about</a></li><li><a href="/resume.html">resume</a></li><li><a href="/test-posts.html">test-posts/</a></li><li><a href="/index.html">index</a></li></ul></nav></header>
+<main>
+    <html><head></head><body><h1>TypeScript Utility Types I Reach For Weekly</h1>
+<p>TypeScript's built-in utility types are small, composable, and easy to forget. These
+are the ones that earn their place in everyday application code, with the situations
+where each one helps.</p>
+<h2>Partial and Required</h2>
+<p><code>Partial&lt;T&gt;</code> makes every property optional. It is the right type for update payloads
+where only changed fields are sent:</p>
+<pre><code>type UserPatch = Partial&lt;Pick&lt;User, "name" | "email" | "timezone"&gt;&gt;;
+
+function updateUser(id: string, patch: UserPatch) {
+  // ...
+}
+</code></pre>
+<p>The pitfall is using <code>Partial</code> for objects that must have at least one field. It also
+permits <code>{ name: undefined }</code>, which may overwrite a value depending on your update
+logic. For strict patches, consider a union of single-field objects or a schema
+validator at the boundary.</p>
+<p><code>Required&lt;T&gt;</code> is the inverse, handy when a config object has optional defaults applied
+during loading and the rest of the code should see a complete shape.</p>
+<h2>Pick and Omit</h2>
+<p><code>Pick&lt;T, K&gt;</code> selects fields. <code>Omit&lt;T, K&gt;</code> removes them. Both are excellent at the edges
+of a system:</p>
+<pre><code>type PublicUser = Omit&lt;User, "passwordHash" | "internalNotes"&gt;;
+type UserSummary = Pick&lt;User, "id" | "name" | "avatarUrl"&gt;;
+</code></pre>
+<p>A warning: <code>Omit</code> on a type with an index signature removes the key from the specific
+properties but leaves the index signature intact, so the removed field may still be
+assignable. If that matters, prefer explicit <code>Pick</code>.</p>
+<h2>Record</h2>
+<p><code>Record&lt;K, V&gt;</code> builds a map with known keys:</p>
+<pre><code>type FeatureFlags = Record&lt;"search" | "billing" | "exports", boolean&gt;;
+</code></pre>
+<p>It is also useful for lookup tables where you want exhaustiveness:</p>
+<pre><code>const statusLabel: Record&lt;OrderStatus, string&gt; = {
+  pending: "Pending",
+  paid: "Paid",
+  shipped: "Shipped",
+};
+</code></pre>
+<p>If you add a new <code>OrderStatus</code>, the compiler points at this object. That is exactly the
+feedback you want.</p>
+<h2>ReturnType and Parameters</h2>
+<p>These extract types from functions, which is useful when wrapping libraries:</p>
+<pre><code>type ApiResponse = ReturnType&lt;typeof fetchUser&gt;;
+type FetchArgs = Parameters&lt;typeof fetchUser&gt;;
+</code></pre>
+<p>For React, <code>ReturnType&lt;typeof useFoo&gt;</code> is occasionally necessary, but if you find
+yourself doing it often, the hook probably needs a named return type.</p>
+<h2>Awaited</h2>
+<p><code>Awaited&lt;T&gt;</code> unwraps promises recursively. It is invaluable when typing generic async
+helpers:</p>
+<pre><code>async function cached&lt;T&gt;(key: string, load: () =&gt; Promise&lt;T&gt;): Promise&lt;T&gt; {
+  // ...
+}
+
+type Value = Awaited&lt;ReturnType&lt;typeof cached&lt;string&gt;&gt;&gt;;
+</code></pre>
+<p>In application code, prefer <code>await</code> and a concrete type. <code>Awaited</code> earns its keep in
+library and wrapper code.</p>
+<h2>NonNullable</h2>
+<p><code>NonNullable&lt;T&gt;</code> removes <code>null</code> and <code>undefined</code>. It is the clean way to express "this
+value has been checked" without a cast:</p>
+<pre><code>function assertDefined&lt;T&gt;(value: T | null | undefined): asserts value is T {
+  if (value == null) throw new Error("Expected value");
+}
+
+const user: User | null = await findUser(id);
+assertDefined(user);
+console.log(user.name); // user is User here
+</code></pre>
+<p>That pattern is better than a non-null assertion because it fails loudly instead of
+lying to the compiler.</p>
+<h2>Readonly and ReadonlyArray</h2>
+<p><code>Readonly&lt;T&gt;</code> prevents reassignment of properties. <code>ReadonlyArray&lt;T&gt;</code> prevents mutation
+methods. Use them for function parameters that should not be modified:</p>
+<pre><code>function total(items: ReadonlyArray&lt;LineItem&gt;): number {
+  return items.reduce((sum, item) =&gt; sum + item.price, 0);
+}
+</code></pre>
+<p>TypeScript's <code>readonly</code> is shallow. Nested objects remain mutable, so do not treat it as
+deep immutability.</p>
+<h2>A note on restraint</h2>
+<p>Utility types are not a goal in themselves. A type alias with a clear name is often
+better than a clever composition:</p>
+<pre><code>// Hard to read at the call site
+type X = Omit&lt;Partial&lt;Pick&lt;User, "a" | "b"&gt;&gt;, "c"&gt;;
+
+// Easier
+type UserDraft = Pick&lt;User, "a" | "b"&gt;;
+</code></pre>
+<p>Prefer named intermediate types, keep them close to the code that uses them, and let the
+compiler do the bookkeeping. The best utility type is the one that makes an error message
+shorter and the intent clearer.</p>
+</body></html>
+</main>
+<footer>
+    <p>&copy; 1337</p>
+    <p>
+        Content is licensed under
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="license noopener noreferrer">CC
+            BY-NC 4.0</a>.
+    </p>
+    <address>
+        <a href="jesus@psyonik.tech">Contact</a>
+    </address>
+</footer>
+</body>

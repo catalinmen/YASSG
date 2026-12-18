@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>test - post3</title>
+    <meta name="description" content="Short summary of the page.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><ul><li><a href="/about.html">about</a></li><li><a href="/resume.html">resume</a></li><li><a href="/test-posts.html">test-posts/</a></li><li><a href="/index.html">index</a></li></ul></nav></header>
+<main>
+    <html><head></head><body><h1>Postgres Indexing: The Three Queries You Should Explain</h1>
+<p>Indexes are cheap to add and expensive to get wrong. The fastest way to build intuition
+is to run <code>EXPLAIN (ANALYZE, BUFFERS)</code> on the queries your application actually sends.
+Here are three query shapes worth understanding, and what the plans tell you.</p>
+<h2>Query one: the filtered list</h2>
+<pre><code>SELECT id, title, created_at
+FROM posts
+WHERE author_id = 42
+ORDER BY created_at DESC
+LIMIT 20;
+</code></pre>
+<p>With only a primary key, Postgres may scan the table and sort. Add a composite index:</p>
+<pre><code>CREATE INDEX idx_posts_author_created
+ON posts (author_id, created_at DESC);
+</code></pre>
+<p>The column order matters. Equality predicates come first, then the range or sort column.
+Now the planner can walk the index directly and stop after 20 rows. Look for
+<code>Index Scan</code> with no separate <code>Sort</code> node, and a low <code>rows removed by filter</code>.</p>
+<p>A common mistake is indexing <code>(created_at, author_id)</code>. That index can still help, but
+it cannot efficiently serve "all posts by author 42 ordered by date" without reading
+every author's rows.</p>
+<h2>Query two: the covering index</h2>
+<pre><code>SELECT title, created_at
+FROM posts
+WHERE author_id = 42;
+</code></pre>
+<p>If this query is hot, include the selected columns:</p>
+<pre><code>CREATE INDEX idx_posts_author_include
+ON posts (author_id) INCLUDE (title, created_at);
+</code></pre>
+<p>An <code>Index Only Scan</code> means the heap was not visited. Watch the <code>Heap Fetches</code> number:
+if it is high, vacuum may be behind. Covering indexes trade write cost and disk space
+for read speed, so reserve them for genuinely hot paths.</p>
+<h2>Query three: the expensive join</h2>
+<pre><code>SELECT o.id, o.total, c.name
+FROM orders o
+JOIN customers c ON c.id = o.customer_id
+WHERE o.status = 'pending'
+  AND o.created_at &gt; now() - interval '7 days';
+</code></pre>
+<p>The plan might choose a nested loop with a sequential scan on <code>orders</code>. A partial index
+can match the predicate exactly:</p>
+<pre><code>CREATE INDEX idx_orders_pending_recent
+ON orders (created_at)
+WHERE status = 'pending';
+</code></pre>
+<p>Partial indexes are smaller and cheaper to maintain, but they only help when the query
+predicate matches the index predicate closely. Document why the index exists, because
+the next developer will not infer it from the name alone.</p>
+<h2>Reading the plan without panic</h2>
+<ul>
+<li>Check estimated versus actual rows. A large mismatch usually means stale statistics;
+run <code>ANALYZE</code>.</li>
+<li><code>Buffers: shared hit</code> versus <code>read</code> tells you how much came from cache.</li>
+<li>A <code>Seq Scan</code> on a small table is fine. Do not index a 200-row lookup table to feel
+productive.</li>
+<li><code>Sort Method: external merge Disk</code> is a signal to raise <code>work_mem</code> for that query or
+reduce the row count earlier.</li>
+</ul>
+<h2>Index hygiene</h2>
+<p>Every index adds cost to inserts, updates, and deletes. Review them periodically:</p>
+<pre><code>SELECT relname, indexrelname, idx_scan
+FROM pg_stat_user_indexes
+ORDER BY idx_scan ASC;
+</code></pre>
+<p>Indexes with zero scans over a full statistics period are candidates for removal, after
+you check that they are not there for a rare but important query. Unused indexes are
+not free; they are a tax on every write.</p>
+<h2>A workflow that works</h2>
+<ol>
+<li>Capture the real query and its parameters.</li>
+<li>Run <code>EXPLAIN (ANALYZE, BUFFERS)</code> before changing anything.</li>
+<li>Add one index, then re-run the same statement.</li>
+<li>Compare rows, buffers, and timing, not just the total cost number.</li>
+<li>Commit the migration with a comment explaining the query it supports.</li>
+</ol>
+<p>Indexing is empirical. The planner is telling you what it knows; the skill is learning
+to listen. Once you have read a hundred plans, the shape of a slow query becomes
+recognizable before you even run it.</p>
+</body></html>
+</main>
+<footer>
+    <p>&copy; 1337</p>
+    <p>
+        Content is licensed under
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="license noopener noreferrer">CC
+            BY-NC 4.0</a>.
+    </p>
+    <address>
+        <a href="jesus@psyonik.tech">Contact</a>
+    </address>
+</footer>
+</body>

@@ -1,0 +1,80 @@
+## Build results
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+build/
+bld/
+artifacts/
+*.dll
+*.exe
+*.pdb
+*.mdb
+*.cache
+*.log
+*.tlog
+public/
+
+## Visual Studio / MSBuild
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+*.props.tmp
+*.targets.tmp
+msbuild.log
+msbuild.err
+msbuild.wrn
+*.binlog
+
+## NuGet / packages
+*.nupkg
+*.snupkg
+*.nuget.props
+*.nuget.targets
+packages/
+!packages/repositories.config
+project.lock.json
+project.fragment.lock.json
+.nuget/
+
+## Test results / coverage
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+coverage*.info
+TestResults/
+BenchmarkDotNet.Artifacts/
+
+## .NET Core / publish output
+publish/
+*.runtimeconfig.json
+*.deps.json
+*.staticwebassets.endpoints.json
+
+## JetBrains Rider / ReSharper
+.idea/
+.rider/
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+*.sln.iml
+*.iml
+
+## Misc
+*.swp
+*.tmp
+*.orig
+.DS_Store
+Thumbs.db

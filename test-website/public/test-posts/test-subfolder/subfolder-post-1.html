@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>test - subfolder-post-1</title>
+    <meta name="description" content="Short summary of the page.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><ul><li><a href="/about.html">about</a></li><li><a href="/resume.html">resume</a></li><li><a href="/test-posts.html">test-posts/</a></li><li><a href="/index.html">index</a></li></ul></nav></header>
+<main>
+    <html><head></head><body><h1>Notes on Caching: TTLs, Stampedes, and Stale Reads</h1>
+<p>Caching is one of those topics where the basics are easy and the failure modes are
+subtle. These are working notes I keep coming back to when adding a cache to a service.</p>
+<h2>Decide what stale means first</h2>
+<p>Before choosing Redis or a TTL, answer a product question: how old may this data be
+before it causes a problem? A user's profile photo can be minutes old. An account
+balance cannot be seconds old. Write the answer down. Every later decision follows
+from it.</p>
+<p>There are three common consistency choices:</p>
+<ul>
+<li><strong>Read-through with a TTL.</strong> Simple, bounded staleness, easy to reason about.</li>
+<li><strong>Write-through.</strong> Update the cache on write. Fresher, but writes become slower and
+can fail in new ways.</li>
+<li><strong>Explicit invalidation.</strong> Delete or update keys when the source changes. Fastest to
+reflect changes, hardest to get right across multiple writers.</li>
+</ul>
+<p>Most systems should start with read-through plus a TTL. It is the option with the
+fewest ways to be wrong.</p>
+<h2>Cache keys are an API</h2>
+<p>A key like <code>user:profile:{id}</code> is a contract. Include the data version in the key when
+the shape changes:</p>
+<pre><code>user:profile:v2:{id}
+</code></pre>
+<p>Otherwise a deploy that adds a field will serve old cached objects missing that field,
+and someone will spend an afternoon debugging a null. Versioning keys also makes
+rollbacks safe: the old version reads its old keys, the new version reads new ones.</p>
+<h2>The stampede problem</h2>
+<p>When a popular key expires, many requests miss at once and all of them hit the
+database. Under load this can look like an outage.</p>
+<p>Three mitigations:</p>
+<ol>
+<li><strong>Single-flight.</strong> The first miss takes a lock and recomputes; the rest wait for the
+result. In-process locks work for one instance; distributed locks are needed across
+instances.</li>
+<li><strong>Probabilistic early refresh.</strong> Refresh a key slightly before it expires, with
+randomness so instances do not all refresh together.</li>
+<li><strong>Serve stale while refreshing.</strong> Keep a soft expiry and a hard expiry. Between them,
+return the old value and refresh in the background.</li>
+</ol>
+<p>For most read-heavy endpoints, serving slightly stale data during a refresh is much
+better than a latency spike. Make sure the product owner agrees.</p>
+<h2>Negative caching</h2>
+<p>Caching "not found" results can protect you from repeated lookups of missing rows, but
+keep the TTL short. A five-minute negative cache is usually fine; an hour can confuse
+users who just created the thing they are looking for.</p>
+<h2>Invalidation is a distributed systems problem</h2>
+<p>If two services write the same entity, deleting the cache key from one service can race
+with a read that repopulates it from the other. There is no free lunch here. Options
+include:</p>
+<ul>
+<li>Making one service the owner of the entity.</li>
+<li>Publishing change events and invalidating from a single consumer.</li>
+<li>Using short TTLs and accepting brief inconsistency.</li>
+</ul>
+<p>Pick the model that matches your consistency needs, and document it. "We just delete
+the key" is not a strategy when there are multiple writers.</p>
+<h2>Observe the cache</h2>
+<p>Track hit rate, miss rate, eviction rate, and latency of the backing store. A cache with
+a 40% hit rate may still be worth it, but you should know the number. Alert on sudden
+drops in hit rate; they often precede database saturation by a few minutes, which is
+exactly the window you need.</p>
+<h2>A short checklist</h2>
+<ul>
+<li>Staleness budget written down.</li>
+<li>TTLs set from that budget, not from habit.</li>
+<li>Versioned keys for changing shapes.</li>
+<li>Stampede protection on hot keys.</li>
+<li>Short negative caching where appropriate.</li>
+<li>A single documented invalidation model.</li>
+<li>Hit-rate and latency dashboards.</li>
+</ul>
+<p>Caches are not a correctness layer. They are a performance tool with a consistency
+cost. Name the cost, measure it, and keep the escape hatch — the ability to turn the
+cache off — working.</p>
+</body></html>
+</main>
+<footer>
+    <p>&copy; 1337</p>
+    <p>
+        Content is licensed under
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="license noopener noreferrer">CC
+            BY-NC 4.0</a>.
+    </p>
+    <address>
+        <a href="jesus@psyonik.tech">Contact</a>
+    </address>
+</footer>
+</body>

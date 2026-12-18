@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>test - post5</title>
+    <meta name="description" content="Short summary of the page.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><ul><li><a href="/about.html">about</a></li><li><a href="/resume.html">resume</a></li><li><a href="/test-posts.html">test-posts/</a></li><li><a href="/index.html">index</a></li></ul></nav></header>
+<main>
+    <html><head></head><body><h1>Zero-Downtime Deployments Without Kubernetes</h1>
+<p>You do not need an orchestrator to deploy without dropping requests. A load balancer,
+two application instances, and a disciplined rollout will get you most of the way. This
+is the pattern I use for small and mid-sized services, and the details that actually
+matter.</p>
+<h2>The basic shape</h2>
+<p>Put a reverse proxy in front of at least two instances. Deploy to the idle instance,
+health-check it, shift traffic, then deploy to the other. The proxy must support
+graceful connection draining. Nginx, Caddy, and most cloud load balancers do.</p>
+<p>The rollout looks like this:</p>
+<ol>
+<li>Build an immutable artifact and record its version.</li>
+<li>Start the new version on the idle port with the new configuration.</li>
+<li>Wait for readiness, not just liveness.</li>
+<li>Shift traffic gradually: 10%, 50%, 100%.</li>
+<li>Watch error rate and latency for a few minutes.</li>
+<li>Keep the old instance running until in-flight requests finish.</li>
+<li>Repeat for the second instance.</li>
+</ol>
+<p>If any step fails, shift traffic back. The old process is still there, which makes the
+rollback a routing change rather than a rebuild.</p>
+<h2>Readiness is not liveness</h2>
+<p>A liveness check answers "is the process alive?" A readiness check answers "should this
+process receive traffic?" They are different questions.</p>
+<p>Your readiness endpoint should verify the things a request needs: database connectivity,
+required configuration, and any warm caches that matter. It should not run a heavy
+query on every probe. Cache the result for a few seconds and return <code>503</code> until the
+service is genuinely ready.</p>
+<pre><code>GET /health/ready
+200 OK  {"status":"ready","version":"2026.12.1"}
+503 Service Unavailable  {"status":"starting","checks":{"db":"pending"}}
+</code></pre>
+<h2>Drain connections properly</h2>
+<p>When you tell an instance to stop, it should:</p>
+<ol>
+<li>Fail readiness immediately so the proxy stops sending new requests.</li>
+<li>Keep accepting requests already in flight.</li>
+<li>Wait a grace period longer than your slowest normal request.</li>
+<li>Exit.</li>
+</ol>
+<p>Most frameworks support this with a shutdown signal. The bug I see most often is a
+fixed sleep that is shorter than the real tail latency. Measure your p99 and add
+margin. If a request can take 30 seconds, a 10-second drain will drop traffic.</p>
+<h2>Database migrations must be backward compatible</h2>
+<p>Zero downtime is mostly a data problem. Follow the expand-and-contract pattern:</p>
+<ul>
+<li><strong>Expand:</strong> add the new column or table, nullable and unused by old code.</li>
+<li><strong>Deploy:</strong> ship code that writes both old and new shapes, reads the old shape.</li>
+<li><strong>Migrate:</strong> backfill existing rows in batches.</li>
+<li><strong>Switch:</strong> change reads to the new shape.</li>
+<li><strong>Contract:</strong> remove the old column or table in a later release.</li>
+</ul>
+<p>Never combine a destructive schema change with an application deploy. If the old
+version is still running during rollout, it must still work.</p>
+<h2>Configuration and secrets</h2>
+<p>Load configuration at startup, validate it, and fail fast if something is missing.
+Keep secrets out of the artifact. Version your configuration alongside the code and
+make the effective configuration visible in the readiness response or a debug endpoint
+that is access-controlled.</p>
+<h2>What to measure during a rollout</h2>
+<ul>
+<li>Request rate per instance</li>
+<li>Error rate by status code</li>
+<li>p50, p95, and p99 latency</li>
+<li>Readiness probe failures</li>
+<li>Database connection pool saturation</li>
+</ul>
+<p>Automate the decision to continue or roll back. A human watching a dashboard at 2 a.m.
+is not a control system.</p>
+<h2>When you do need more</h2>
+<p>This pattern assumes a handful of instances and a database you can migrate carefully.
+Once you have dozens of services, dynamic scaling, or multi-region requirements, a
+scheduler earns its complexity. But many teams adopt Kubernetes to solve deployment
+problems that two ports and a proxy would have solved.</p>
+<p>Start with the boring version. Make the rollout script explicit, test the rollback, and
+write down the drain timing. Boring deployments are a feature, not a lack of ambition.</p>
+</body></html>
+</main>
+<footer>
+    <p>&copy; 1337</p>
+    <p>
+        Content is licensed under
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="license noopener noreferrer">CC
+            BY-NC 4.0</a>.
+    </p>
+    <address>
+        <a href="jesus@psyonik.tech">Contact</a>
+    </address>
+</footer>
+</body>

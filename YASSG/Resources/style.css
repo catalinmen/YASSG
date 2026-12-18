@@ -1,0 +1,41 @@
+﻿body {
+    max-width: 70ch;
+    margin: auto;
+    padding: 1rem;
+    line-height: 1.6;
+    font-size: 1.1rem;
+}
+
+header {
+    position: relative;
+}
+
+nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+nav ul ul {
+    padding-left: 1rem;
+}
+
+nav > ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.5rem;
+}
+
+nav > ul > li > details[open] > ul {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    padding: 1rem;
+    background: color-mix(in srgb, CanvasText 8%, Canvas);
+}
+
+img {
+    max-width: 100%;
+}

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>test - post4</title>
+    <meta name="description" content="Short summary of the page.">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><nav><ul><li><a href="/about.html">about</a></li><li><a href="/resume.html">resume</a></li><li><a href="/test-posts.html">test-posts/</a></li><li><a href="/index.html">index</a></li></ul></nav></header>
+<main>
+    <html><head></head><body><h1>Shipping a Static Site Generator with a Tiny Plugin Pipeline</h1>
+<p>Static site generators tend to start simple and end up as frameworks. For YASSG, a
+small C# generator I maintain, the goal was the opposite: keep the core boring and let
+a narrow plugin pipeline handle the variations. Here is how it fits together.</p>
+<h2>The core loop</h2>
+<p>The generator does four things:</p>
+<ol>
+<li>Walk the input folder into a tree of files and folders.</li>
+<li>Parse each markdown file into a document with metadata and body.</li>
+<li>Render the body to HTML.</li>
+<li>Apply templates and write the output tree.</li>
+</ol>
+<p>That is it. No routing layer, no content graph, no incremental build cache in version
+one. The tree from step one is just a <code>Node</code> hierarchy:</p>
+<pre><code>public class Node
+{
+    public NodeTypeEnum NodeType { get; set; }
+    public required string Name { get; set; }
+    public string[] FullPathArray { get; set; } = [];
+    public string[] RelativePathArray { get; set; } = [];
+}
+</code></pre>
+<p>Folders and files share the same base type, which makes traversal uniform. A renderer
+can ask for children, filter by extension, and build URLs from the relative path array
+without special cases.</p>
+<h2>Where plugins belong</h2>
+<p>The temptation is to let plugins do anything. That produces a system where behavior
+depends on load order and nobody can explain the output. Instead, define a few explicit
+extension points:</p>
+<ul>
+<li><strong>Transformers</strong> run on a document after parsing and before rendering. They can add
+metadata, rewrite links, or compute reading time.</li>
+<li><strong>Renderers</strong> convert a document body to HTML. Markdown is the default; others can be
+registered by extension.</li>
+<li><strong>Template helpers</strong> expose small functions to the template engine, such as date
+formatting or asset hashing.</li>
+<li><strong>Output hooks</strong> run after a file is written, for example to generate a sitemap.</li>
+</ul>
+<p>Each extension point has a typed input and a typed output. Plugins cannot reach into
+the generator's internals, and they cannot reorder each other silently.</p>
+<h2>Keep the pipeline explicit</h2>
+<p>A transformer is just a function:</p>
+<pre><code>public interface IDocumentTransformer
+{
+    string Name { get; }
+    Document Transform(Document document);
+}
+</code></pre>
+<p>The generator runs them in registration order and logs each name. If two transformers
+disagree, the log tells you which one ran second. That single log line has saved me
+more debugging time than any abstraction.</p>
+<h2>Templates should be dumb</h2>
+<p>I use a minimal template syntax: variable substitution, a conditional, and a loop.
+Anything more complex belongs in a transformer that precomputes the data. Templates
+that call arbitrary code become programs, and programs need tests, versioning, and
+error handling. A site generator should not sneak a second language into your content
+folder.</p>
+<h2>Metadata without a schema</h2>
+<p>Front matter is parsed as key-value pairs and exposed to templates. I deliberately do
+not validate it in the core. Instead, a transformer can assert the fields a given site
+needs and fail with a clear message. Different sites have different requirements, and
+a rigid schema in the core would force everyone into the same shape.</p>
+<h2>Build output and determinism</h2>
+<p>Two rules keep builds trustworthy:</p>
+<ul>
+<li>Output paths are derived solely from input paths and configuration.</li>
+<li>The same input always produces byte-identical output.</li>
+</ul>
+<p>The second rule makes diffs meaningful and caching possible later. It also catches
+accidental timestamps and random ordering in generated files. When I added it, three
+latent bugs surfaced immediately.</p>
+<h2>What I would add next</h2>
+<ul>
+<li>A content index that transformers can query, for related posts and tag pages.</li>
+<li>Opt-in incremental builds keyed by input hash.</li>
+<li>A link checker that runs as an output hook.</li>
+</ul>
+<p>None of these require changing the core loop. That is the test of a good extension
+model: new features should mostly be new plugins, not new conditionals in the center.</p>
+<h2>Takeaway</h2>
+<p>A small generator is not one with few features. It is one where each feature has a
+clear place to live. Define a handful of typed extension points, run them in a visible
+order, and resist the urge to make the core clever. Your future self will thank you
+when the site still builds in under a second.</p>
+</body></html>
+</main>
+<footer>
+    <p>&copy; 1337</p>
+    <p>
+        Content is licensed under
+        <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="license noopener noreferrer">CC
+            BY-NC 4.0</a>.
+    </p>
+    <address>
+        <a href="jesus@psyonik.tech">Contact</a>
+    </address>
+</footer>
+</body>
